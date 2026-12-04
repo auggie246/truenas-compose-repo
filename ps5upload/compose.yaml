@@ -1,0 +1,67 @@
+# ps5upload engine + web UI, based on upstream engine/compose.yaml:
+# https://github.com/phantomptr/ps5upload/blob/main/engine/compose.yaml
+#
+# Web UI: https://${PS5UPLOAD_DOMAIN} through Traefik (LAN only).
+# The engine port is ALSO published on the host, because a stream install makes
+# the PS5 download the package straight from the engine (it does not go through
+# Traefik). PS5UPLOAD_PKG_HOST_IP tells the engine which address to hand the PS5.
+#
+# All site-specific values live in .env (see example.env).
+
+services:
+  ps5upload:
+    image: ghcr.io/phantomptr/ps5upload-engine-webui:latest
+    container_name: ps5upload
+    restart: unless-stopped
+    # The image ignores PUID/PGID (and USER_ID/GROUP_ID); it runs as 65532
+    # unless `user:` is set. Run as the TrueNAS apps user so the datasets work.
+    user: "${PUID:-568}:${PGID:-568}"
+    networks:
+      - proxy
+    ports:
+      # PS5 -> engine for stream installs, and direct LAN access to the UI/API.
+      - "${ENGINE_HOST_PORT:-19113}:19113"
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    environment:
+      TZ: ${TIMEZONE:-Asia/Singapore}
+      # Your PS5's IP address.
+      PS5_ADDR: ${PS5_ADDR}
+      # Who may use the engine. It has NO password. Must include the LAN range
+      # AND the docker `proxy` network subnet, since requests through Traefik
+      # arrive from Traefik's container IP. Never expose this to the internet.
+      PS5UPLOAD_ALLOW_IP: ${PS5UPLOAD_ALLOW_IP}
+      # Host names the engine answers to (it 403s other names).
+      PS5UPLOAD_ALLOW_HOST: ${PS5UPLOAD_DOMAIN}
+      # Where the web UI's file browser opens.
+      PS5UPLOAD_BROWSE_ROOTS: /pkgs
+      # Bridge networking: the address/port the PS5 should download packages from.
+      PS5UPLOAD_PKG_HOST_IP: ${HOST_LAN_IP}
+      PS5UPLOAD_PKG_HOST_PORT: ${ENGINE_HOST_PORT:-19113}
+    volumes:
+      # Engine state: saved servers, install history, artwork cache.
+      - ${DATA_LOCATION}:/data
+      # Packages and game folders; read-only is enough to install.
+      - ${PKGS_LOCATION}:/pkgs:ro
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.services.ps5upload.loadbalancer.server.port=19113
+      # LAN only
+      - traefik.http.middlewares.ps5upload-lan-only.ipallowlist.sourcerange=${ALLOWED_SOURCE_RANGE}
+      - traefik.http.middlewares.ps5upload-https-redirect.redirectscheme.scheme=https
+      - traefik.http.routers.ps5upload.entrypoints=http
+      - traefik.http.routers.ps5upload.rule=Host(`${PS5UPLOAD_DOMAIN}`)
+      - traefik.http.routers.ps5upload.middlewares=ps5upload-lan-only,ps5upload-https-redirect
+      - traefik.http.routers.ps5upload-secure.entrypoints=https
+      - traefik.http.routers.ps5upload-secure.rule=Host(`${PS5UPLOAD_DOMAIN}`)
+      - traefik.http.routers.ps5upload-secure.middlewares=ps5upload-lan-only
+      - traefik.http.routers.ps5upload-secure.tls=true
+      - traefik.http.routers.ps5upload-secure.service=ps5upload
+
+networks:
+  proxy:
+    external: true
