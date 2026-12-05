@@ -155,7 +155,7 @@ services:
       test: curl --silent --output /dev/null --show-error --fail
         http://127.0.0.1:8096/health
       timeout: 5s
-    image: jellyfin/jellyfin:10.11.8
+    image: jellyfin/jellyfin:10.11.11
     platform: linux/amd64
     networks:
       - proxy
@@ -256,7 +256,7 @@ services:
       - 568
     healthcheck:
       disable: true
-    image: python:3.13.0-slim-bookworm
+    image: python:3.13.18-slim-bookworm
     network_mode: none
     platform: linux/amd64
     privileged: false
