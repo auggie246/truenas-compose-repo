@@ -1,0 +1,61 @@
+# Navidrome, based on the TrueNAS community app (truenas/apps,
+# ix-dev/community/navidrome): runs as apps (568:568), data in /data,
+# library in /music, healthcheck on /ping.
+#
+# Web UI and Subsonic API: https://${NAVIDROME_DOMAIN} through Traefik (LAN only).
+# The music library is the one SoulSync writes to (its MUSIC_LOCATION),
+# mounted read-only so Navidrome never touches the files.
+#
+# All site-specific values live in .env (see example.env).
+
+services:
+  navidrome:
+    image: ghcr.io/navidrome/navidrome:0.65.0
+    container_name: navidrome
+    restart: unless-stopped
+    user: "${PUID:-568}:${PGID:-568}"
+    networks:
+      - proxy
+    environment:
+      - TZ=${TIMEZONE:-Asia/Singapore}
+      - ND_PORT=4533
+      - ND_DATAFOLDER=/data
+      - ND_MUSICFOLDER=/music
+      - ND_UIWELCOMEMESSAGE=${NAVIDROME_WELCOME_MESSAGE:-Welcome to Navidrome}
+      - ND_LOGLEVEL=info
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    volumes:
+      # Database, cache and artwork. Owned by PUID:PGID.
+      - ${APPDATA_LOCATION}:/data
+      # Same library SoulSync files music into.
+      - ${MUSIC_LOCATION}:/music:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:4533/ping"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.services.navidrome.loadbalancer.server.port=4533
+      # LAN only
+      - traefik.http.middlewares.navidrome-lan-only.ipallowlist.sourcerange=${ALLOWED_SOURCE_RANGE}
+      - traefik.http.middlewares.navidrome-https-redirect.redirectscheme.scheme=https
+      - traefik.http.routers.navidrome.entrypoints=http
+      - traefik.http.routers.navidrome.rule=Host(`${NAVIDROME_DOMAIN}`)
+      - traefik.http.routers.navidrome.middlewares=navidrome-lan-only,navidrome-https-redirect
+      - traefik.http.routers.navidrome-secure.entrypoints=https
+      - traefik.http.routers.navidrome-secure.rule=Host(`${NAVIDROME_DOMAIN}`)
+      - traefik.http.routers.navidrome-secure.middlewares=navidrome-lan-only
+      - traefik.http.routers.navidrome-secure.tls=true
+      - traefik.http.routers.navidrome-secure.tls.certresolver=cloudflare
+      - traefik.http.routers.navidrome-secure.service=navidrome
+
+networks:
+  proxy:
+    external: true
