@@ -1,7 +1,8 @@
 services:
-  jellyseerr:
-    container_name: jellyseerr
-    image: ghcr.io/fallenbagel/jellyseerr:2.7.2
+  seerr:
+    image: ghcr.io/seerr-team/seerr:v3.5.2
+    init: true
+    container_name: seerr
     restart: unless-stopped
     user: 568:568
     environment:
@@ -10,19 +11,45 @@ services:
       - PORT=5055
     networks:
       - mediarr
+      - proxy
     ports:
       - 5055:5055
     volumes:
-      - ./configs/mediarr/jellyseerr:/app/config
+      - ./configs/mediarr/seerr:/app/config
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/settings/public || exit 1
+      start_period: 20s
+      timeout: 3s
+      interval: 15s
+      retries: 3
+    security_opt:
+      - no-new-privileges
+    cap_drop:
+      - ALL
     depends_on:
       - sonarr
       - radarr
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.seerr.entrypoints=http
+      - traefik.http.routers.seerr.rule=Host(`${SEERR_DOMAIN}`)
+      - traefik.http.routers.seerr.middlewares=seerr-https-redirect
+      - traefik.http.middlewares.seerr-https-redirect.redirectscheme.scheme=https
+      - traefik.http.routers.seerr-secure.entrypoints=https
+      - traefik.http.routers.seerr-secure.rule=Host(`${SEERR_DOMAIN}`)
+      - traefik.http.routers.seerr-secure.tls=true
+      - traefik.http.routers.seerr-secure.middlewares=seerr-lan-only
+      - traefik.http.middlewares.seerr-lan-only.ipallowlist.sourcerange=${ALLOWED_SOURCE_RANGE}
+      - traefik.http.routers.seerr-secure.service=seerr
+      - traefik.http.services.seerr.loadbalancer.server.port=5055
+      - traefik.docker.network=proxy
   sonarr:
-    image: ghcr.io/linuxserver/sonarr:4.0.19.2979-ls320
+    image: ghcr.io/linuxserver/sonarr:4.0.20.3014-ls8
     container_name: sonarr
     hostname: sonarr
     networks:
       - mediarr
+      - proxy
     environment:
       - PUID=568
       - PGID=568
@@ -36,12 +63,27 @@ services:
     ports:
       - 8989:8989
     restart: unless-stopped
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.sonarr.entrypoints=http
+      - traefik.http.routers.sonarr.rule=Host(`${SONARR_DOMAIN}`)
+      - traefik.http.routers.sonarr.middlewares=sonarr-https-redirect
+      - traefik.http.middlewares.sonarr-https-redirect.redirectscheme.scheme=https
+      - traefik.http.routers.sonarr-secure.entrypoints=https
+      - traefik.http.routers.sonarr-secure.rule=Host(`${SONARR_DOMAIN}`)
+      - traefik.http.routers.sonarr-secure.tls=true
+      - traefik.http.routers.sonarr-secure.middlewares=sonarr-lan-only
+      - traefik.http.middlewares.sonarr-lan-only.ipallowlist.sourcerange=${ALLOWED_SOURCE_RANGE}
+      - traefik.http.routers.sonarr-secure.service=sonarr
+      - traefik.http.services.sonarr.loadbalancer.server.port=8989
+      - traefik.docker.network=proxy
   radarr:
-    image: lscr.io/linuxserver/radarr:6.3.0.10514-ls312
+    image: lscr.io/linuxserver/radarr:7.0.3.10918-ls329
     container_name: radarr
     hostname: radarr
     networks:
       - mediarr
+      - proxy
     environment:
       - PUID=568
       - PGID=568
@@ -55,12 +97,27 @@ services:
     depends_on:
       - prowlarr
       - qbittorrent
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.radarr.entrypoints=http
+      - traefik.http.routers.radarr.rule=Host(`${RADARR_DOMAIN}`)
+      - traefik.http.routers.radarr.middlewares=radarr-https-redirect
+      - traefik.http.middlewares.radarr-https-redirect.redirectscheme.scheme=https
+      - traefik.http.routers.radarr-secure.entrypoints=https
+      - traefik.http.routers.radarr-secure.rule=Host(`${RADARR_DOMAIN}`)
+      - traefik.http.routers.radarr-secure.tls=true
+      - traefik.http.routers.radarr-secure.middlewares=radarr-lan-only
+      - traefik.http.middlewares.radarr-lan-only.ipallowlist.sourcerange=${ALLOWED_SOURCE_RANGE}
+      - traefik.http.routers.radarr-secure.service=radarr
+      - traefik.http.services.radarr.loadbalancer.server.port=7878
+      - traefik.docker.network=proxy
   bazarr:
-    image: lscr.io/linuxserver/bazarr:v1.6.0-ls356
+    image: lscr.io/linuxserver/bazarr:v1.6.2-ls375
     container_name: bazarr
     hostname: bazarr
     networks:
       - mediarr
+      - proxy
     environment:
       - PUID=568
       - PGID=568
@@ -75,11 +132,12 @@ services:
       - sonarr
       - radarr
   prowlarr:
-    image: linuxserver/prowlarr:2.5.2.5491-ls155
+    image: linuxserver/prowlarr:3.1.0.5799-ls171
     container_name: prowlarr
     hostname: prowlarr
     networks:
       - mediarr
+      - proxy
     environment:
       - PUID=568
       - PGID=568
@@ -91,8 +149,22 @@ services:
     restart: unless-stopped
     depends_on:
       - flaresolverr
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.prowlarr.entrypoints=http
+      - traefik.http.routers.prowlarr.rule=Host(`${PROWLARR_DOMAIN}`)
+      - traefik.http.routers.prowlarr.middlewares=prowlarr-https-redirect
+      - traefik.http.middlewares.prowlarr-https-redirect.redirectscheme.scheme=https
+      - traefik.http.routers.prowlarr-secure.entrypoints=https
+      - traefik.http.routers.prowlarr-secure.rule=Host(`${PROWLARR_DOMAIN}`)
+      - traefik.http.routers.prowlarr-secure.tls=true
+      - traefik.http.routers.prowlarr-secure.middlewares=prowlarr-lan-only
+      - traefik.http.middlewares.prowlarr-lan-only.ipallowlist.sourcerange=${ALLOWED_SOURCE_RANGE}
+      - traefik.http.routers.prowlarr-secure.service=prowlarr
+      - traefik.http.services.prowlarr.loadbalancer.server.port=9696
+      - traefik.docker.network=proxy
   flaresolverr:
-    image: ghcr.io/flaresolverr/flaresolverr:v3.5.0
+    image: ghcr.io/flaresolverr/flaresolverr:v3.5.2
     container_name: flaresolverr
     hostname: flaresolverr
     environment:
@@ -101,12 +173,12 @@ services:
       - CAPTCHA_SOLVER=${CAPTCHA_SOLVER:-none}
       - TZ=${TIMEZONE:-Asia/Singapore}
     ports:
-      - "${PORT:-8191}:8191"
+      - ${PORT:-8191}:8191
     networks:
       - mediarr
     restart: unless-stopped
   syncthing:
-    image: lscr.io/linuxserver/syncthing:v2.1.2-ls226
+    image: lscr.io/linuxserver/syncthing:v2.1.7-ls239
     container_name: syncthing
     hostname: syncthing
     environment:
@@ -148,7 +220,7 @@ services:
       gluetun-network:
         ipv4_address: 172.16.11.10
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:5.2.3_v2.0.13-ls469
+    image: lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls491
     container_name: qbittorrent
     depends_on:
       gluetun:
@@ -175,3 +247,5 @@ networks:
     ipam:
       config:
         - subnet: 172.16.10.0/24
+  proxy:
+    external: true
