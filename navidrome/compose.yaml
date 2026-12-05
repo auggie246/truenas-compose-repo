@@ -2,7 +2,10 @@
 # ix-dev/community/navidrome): runs as apps (568:568), data in /data,
 # library in /music, healthcheck on /ping.
 #
-# Web UI and Subsonic API: https://${NAVIDROME_DOMAIN} through Traefik (LAN only).
+# Web UI and Subsonic API: https://${NAVIDROME_DOMAIN} through Traefik.
+# Like Jellyfin, it is published on the external entrypoints (http-external /
+# https-external, port-forwarded from the router) so Subsonic apps work away
+# from home. The internal http/https routers stay LAN only.
 # The music library is the one SoulSync writes to (its MUSIC_LOCATION),
 # mounted read-only so Navidrome never touches the files.
 #
@@ -43,7 +46,7 @@ services:
       - traefik.enable=true
       - traefik.docker.network=proxy
       - traefik.http.services.navidrome.loadbalancer.server.port=4533
-      # LAN only
+      # Internal entrypoints, LAN only
       - traefik.http.middlewares.navidrome-lan-only.ipallowlist.sourcerange=${ALLOWED_SOURCE_RANGE}
       - traefik.http.middlewares.navidrome-https-redirect.redirectscheme.scheme=https
       - traefik.http.routers.navidrome.entrypoints=http
@@ -55,6 +58,17 @@ services:
       - traefik.http.routers.navidrome-secure.tls=true
       - traefik.http.routers.navidrome-secure.tls.certresolver=cloudflare
       - traefik.http.routers.navidrome-secure.service=navidrome
+      # External (internet) access, same pattern as Jellyfin. No LAN allowlist;
+      # CrowdSec runs on these entrypoints and Navidrome's own login applies.
+      - traefik.http.middlewares.navidrome-ext-https-redirect.redirectscheme.scheme=https
+      - traefik.http.routers.navidrome-ext.entrypoints=http-external
+      - traefik.http.routers.navidrome-ext.rule=Host(`${NAVIDROME_DOMAIN}`)
+      - traefik.http.routers.navidrome-ext.middlewares=navidrome-ext-https-redirect
+      - traefik.http.routers.navidrome-ext-secure.entrypoints=https-external
+      - traefik.http.routers.navidrome-ext-secure.rule=Host(`${NAVIDROME_DOMAIN}`)
+      - traefik.http.routers.navidrome-ext-secure.tls=true
+      - traefik.http.routers.navidrome-ext-secure.tls.certresolver=cloudflare
+      - traefik.http.routers.navidrome-ext-secure.service=navidrome
 
 networks:
   proxy:
