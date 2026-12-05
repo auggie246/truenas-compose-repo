@@ -1,0 +1,94 @@
+# SoulSync, based on upstream docker-compose.yml:
+# https://github.com/Nezreka/SoulSync/blob/main/docker-compose.yml
+#
+# Web UI: https://${SOULSYNC_DOMAIN} through Traefik (LAN only).
+# Joins the external `mediarr` network so it can reach the servarr stack by
+# container name (http://prowlarr:9696, http://jellyfin:8096).
+# qBittorrent runs inside gluetun's network namespace (not on `mediarr`), so
+# point SoulSync at http://<truenas-lan-ip>:8088 for it.
+#
+# All site-specific values live in .env (see example.env).
+
+services:
+  soulsync:
+    image: boulderbadgedad/soulsync:3.7.1
+    container_name: soulsync-webui
+    restart: unless-stopped
+    networks:
+      - proxy
+      - mediarr
+    # The entrypoint starts as root, remaps its `soulsync` user to PUID/PGID,
+    # then drops to it with gosu, so use the env vars rather than `user:`.
+    environment:
+      - PUID=${PUID:-568}
+      - PGID=${PGID:-568}
+      - UMASK=022
+      - TZ=${TIMEZONE:-Asia/Singapore}
+      - PYTHONPATH=/app
+      - SOULSYNC_CONFIG_PATH=/app/config/config.json
+      # OAuth callback listeners. Spotify's default 8888 clashes with gluetun's
+      # HTTP proxy port on the host, so it is moved. Keep the Spotify/Tidal
+      # developer dashboards and SoulSync -> Settings -> Connections in step.
+      - SOULSYNC_SPOTIFY_CALLBACK_PORT=${SPOTIFY_CALLBACK_PORT:-8890}
+      - SOULSYNC_TIDAL_CALLBACK_PORT=${TIDAL_CALLBACK_PORT:-8889}
+    ports:
+      # OAuth callbacks are hit by your browser directly, not through Traefik.
+      - "${SPOTIFY_CALLBACK_PORT:-8890}:${SPOTIFY_CALLBACK_PORT:-8890}"
+      - "${TIDAL_CALLBACK_PORT:-8889}:${TIDAL_CALLBACK_PORT:-8889}"
+      # SoulSync Player app remote streaming (HTTPS). Only needed for the
+      # Android app outside the LAN; uncomment to use.
+      # - "8443:8443"
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    volumes:
+      # App state (both databases live in /app/data).
+      - ${APPDATA_LOCATION}/config:/app/config
+      - ${APPDATA_LOCATION}/data:/app/data
+      - ${APPDATA_LOCATION}/logs:/app/logs
+      - ${APPDATA_LOCATION}/Staging:/app/Staging
+      - ${APPDATA_LOCATION}/scripts:/app/scripts
+      # Shared input folder for slskd / direct downloads.
+      - ${DOWNLOADS_LOCATION}:/app/downloads
+      # Music library output. Set Settings -> Library -> Folders -> Music
+      # Library Folder to /app/Transfer.
+      - ${MUSIC_LOCATION}:/app/Transfer
+      # qBittorrent's download folder at the SAME path qBittorrent reports
+      # (/data/torrents), so torrent-source downloads resolve without mapping.
+      - ${TORRENTS_LOCATION}:/data/torrents
+      # Video side (optional; Sonarr/Radarr already own these). Uncomment to
+      # let SoulSync file videos, then set Settings -> Library -> Folders -> Videos.
+      # - /mnt/NAS/data/media/movies:/media/movies
+      # - /mnt/NAS/data/media/tv:/media/tv
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "--max-time", "5", "http://localhost:8008/api/startup-status"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.services.soulsync.loadbalancer.server.port=8008
+      # LAN only
+      - traefik.http.middlewares.soulsync-lan-only.ipallowlist.sourcerange=${ALLOWED_SOURCE_RANGE}
+      - traefik.http.middlewares.soulsync-https-redirect.redirectscheme.scheme=https
+      - traefik.http.routers.soulsync.entrypoints=http
+      - traefik.http.routers.soulsync.rule=Host(`${SOULSYNC_DOMAIN}`)
+      - traefik.http.routers.soulsync.middlewares=soulsync-lan-only,soulsync-https-redirect
+      - traefik.http.routers.soulsync-secure.entrypoints=https
+      - traefik.http.routers.soulsync-secure.rule=Host(`${SOULSYNC_DOMAIN}`)
+      - traefik.http.routers.soulsync-secure.middlewares=soulsync-lan-only
+      - traefik.http.routers.soulsync-secure.tls=true
+      - traefik.http.routers.soulsync-secure.tls.certresolver=cloudflare
+      - traefik.http.routers.soulsync-secure.service=soulsync
+
+networks:
+  proxy:
+    external: true
+  mediarr:
+    external: true
