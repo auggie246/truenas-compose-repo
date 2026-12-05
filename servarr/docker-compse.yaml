@@ -32,14 +32,14 @@ services:
     labels:
       - traefik.enable=true
       - traefik.http.routers.seerr.entrypoints=http
-      - traefik.http.routers.seerr.rule=Host(`seerr.auggie.space`)
+      - traefik.http.routers.seerr.rule=Host(`${SEERR_DOMAIN}`)
       - traefik.http.routers.seerr.middlewares=seerr-https-redirect
       - traefik.http.middlewares.seerr-https-redirect.redirectscheme.scheme=https
       - traefik.http.routers.seerr-secure.entrypoints=https
-      - traefik.http.routers.seerr-secure.rule=Host(`seerr.auggie.space`)
+      - traefik.http.routers.seerr-secure.rule=Host(`${SEERR_DOMAIN}`)
       - traefik.http.routers.seerr-secure.tls=true
-      - traefik.http.routers.seerr-secure.middlewares=lan-only
-      - traefik.http.middlewares.lan-only.ipallowlist.sourcerange=192.168.1.0/24
+      - traefik.http.routers.seerr-secure.middlewares=seerr-lan-only
+      - traefik.http.middlewares.seerr-lan-only.ipallowlist.sourcerange=${ALLOWED_SOURCE_RANGE}
       - traefik.http.routers.seerr-secure.service=seerr
       - traefik.http.services.seerr.loadbalancer.server.port=5055
       - traefik.docker.network=proxy
@@ -66,14 +66,14 @@ services:
     labels:
       - traefik.enable=true
       - traefik.http.routers.sonarr.entrypoints=http
-      - traefik.http.routers.sonarr.rule=Host(`sonarr.auggie.space`)
+      - traefik.http.routers.sonarr.rule=Host(`${SONARR_DOMAIN}`)
       - traefik.http.routers.sonarr.middlewares=sonarr-https-redirect
       - traefik.http.middlewares.sonarr-https-redirect.redirectscheme.scheme=https
       - traefik.http.routers.sonarr-secure.entrypoints=https
-      - traefik.http.routers.sonarr-secure.rule=Host(`sonarr.auggie.space`)
+      - traefik.http.routers.sonarr-secure.rule=Host(`${SONARR_DOMAIN}`)
       - traefik.http.routers.sonarr-secure.tls=true
-      - traefik.http.routers.sonarr-secure.middlewares=lan-only
-      - traefik.http.middlewares.lan-only.ipallowlist.sourcerange=192.168.1.0/24
+      - traefik.http.routers.sonarr-secure.middlewares=sonarr-lan-only
+      - traefik.http.middlewares.sonarr-lan-only.ipallowlist.sourcerange=${ALLOWED_SOURCE_RANGE}
       - traefik.http.routers.sonarr-secure.service=sonarr
       - traefik.http.services.sonarr.loadbalancer.server.port=8989
       - traefik.docker.network=proxy
@@ -100,14 +100,14 @@ services:
     labels:
       - traefik.enable=true
       - traefik.http.routers.radarr.entrypoints=http
-      - traefik.http.routers.radarr.rule=Host(`radarr.auggie.space`)
+      - traefik.http.routers.radarr.rule=Host(`${RADARR_DOMAIN}`)
       - traefik.http.routers.radarr.middlewares=radarr-https-redirect
       - traefik.http.middlewares.radarr-https-redirect.redirectscheme.scheme=https
       - traefik.http.routers.radarr-secure.entrypoints=https
-      - traefik.http.routers.radarr-secure.rule=Host(`radarr.auggie.space`)
+      - traefik.http.routers.radarr-secure.rule=Host(`${RADARR_DOMAIN}`)
       - traefik.http.routers.radarr-secure.tls=true
-      - traefik.http.routers.radarr-secure.middlewares=lan-only
-      - traefik.http.middlewares.lan-only.ipallowlist.sourcerange=192.168.1.0/24
+      - traefik.http.routers.radarr-secure.middlewares=radarr-lan-only
+      - traefik.http.middlewares.radarr-lan-only.ipallowlist.sourcerange=${ALLOWED_SOURCE_RANGE}
       - traefik.http.routers.radarr-secure.service=radarr
       - traefik.http.services.radarr.loadbalancer.server.port=7878
       - traefik.docker.network=proxy
@@ -152,14 +152,14 @@ services:
     labels:
       - traefik.enable=true
       - traefik.http.routers.prowlarr.entrypoints=http
-      - traefik.http.routers.prowlarr.rule=Host(`prowlarr.auggie.space`)
+      - traefik.http.routers.prowlarr.rule=Host(`${PROWLARR_DOMAIN}`)
       - traefik.http.routers.prowlarr.middlewares=prowlarr-https-redirect
       - traefik.http.middlewares.prowlarr-https-redirect.redirectscheme.scheme=https
       - traefik.http.routers.prowlarr-secure.entrypoints=https
-      - traefik.http.routers.prowlarr-secure.rule=Host(`prowlarr.auggie.space`)
+      - traefik.http.routers.prowlarr-secure.rule=Host(`${PROWLARR_DOMAIN}`)
       - traefik.http.routers.prowlarr-secure.tls=true
-      - traefik.http.routers.prowlarr-secure.middlewares=lan-only
-      - traefik.http.middlewares.lan-only.ipallowlist.sourcerange=192.168.1.0/24
+      - traefik.http.routers.prowlarr-secure.middlewares=prowlarr-lan-only
+      - traefik.http.middlewares.prowlarr-lan-only.ipallowlist.sourcerange=${ALLOWED_SOURCE_RANGE}
       - traefik.http.routers.prowlarr-secure.service=prowlarr
       - traefik.http.services.prowlarr.loadbalancer.server.port=9696
       - traefik.docker.network=proxy
