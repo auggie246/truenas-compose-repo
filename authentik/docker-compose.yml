@@ -21,7 +21,7 @@ services:
     networks:
       - authentik
   server:
-    image: ${AUTHENTIK_IMAGE:-ghcr.io/goauthentik/server}:${AUTHENTIK_TAG:-2026.11.0}
+    image: ${AUTHENTIK_IMAGE:-ghcr.io/goauthentik/server}:${AUTHENTIK_TAG:-2025.10}
     restart: unless-stopped
     command: server
     hostname: authentik
@@ -61,7 +61,7 @@ services:
       - traefik.http.routers.authentik-secure.tls.domains[0].main=auggie.space  ## required for internal services
       - traefik.http.routers.authentik-secure.tls.domains[0].sans=*.auggie.space
   worker:
-    image: ${AUTHENTIK_IMAGE:-ghcr.io/goauthentik/server}:${AUTHENTIK_TAG:-2026.11.0}
+    image: ${AUTHENTIK_IMAGE:-ghcr.io/goauthentik/server}:${AUTHENTIK_TAG:-2025.10}
     restart: unless-stopped
     command: worker
     environment:

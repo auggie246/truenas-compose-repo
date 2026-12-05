@@ -4,7 +4,7 @@ services:
   litellm:
     # Requirement 1: pinned to a specific version (NOT main-stable / main-latest).
     # The *-database image ships with Prisma pre-generated, needed for virtual keys.
-    image: ghcr.io/berriai/litellm-database:v1.110.4
+    image: ghcr.io/berriai/litellm-database:v1.86.2
     container_name: litellm
     hostname: litellm
     restart: unless-stopped
