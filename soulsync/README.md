@@ -17,7 +17,14 @@ SoulSync sits on `mediarr`, so in Settings -> Connections use:
 
 Use a qBittorrent category for SoulSync so Sonarr/Radarr don't pick up its music grabs.
 
+## slskd (Soulseek)
+`slskd` runs with `network_mode: container:gluetun`, inside the servarr stack's gluetun, so Soulseek traffic goes through the VPN. gluetun publishes 5030.
+- Deploy the servarr stack first; slskd can't start until the `gluetun` container exists. If gluetun is recreated (update, config change), run `docker compose restart slskd` here.
+- Create `SLSKD_APPDATA_LOCATION` and `SLSKD_INCOMPLETE_LOCATION` owned by 568. Keep the incomplete folder on the same dataset as `DOWNLOADS_LOCATION`.
+- In SoulSync, Settings -> Downloads -> Sources -> Soulseek: URL `http://<truenas-lan-ip>:5030`, API key `SLSKD_API_KEY`, download folder `/app/downloads`.
+- The music library is shared read-only. Soulseek bans users who share nothing.
+- The listen port (50300) isn't reachable from outside: ProtonVPN forwards one port and qBittorrent uses it. slskd still works by connecting out, with fewer results.
+
 ## Notes
 - Spotify's callback port is moved from 8888 to 8890 because gluetun publishes 8888 on the host. In the Spotify developer dashboard and SoulSync, use `http://<truenas-lan-ip>:8890/callback` (Spotify only allows plain http on loopback, so if it refuses, open SoulSync on the TrueNAS box itself or tunnel the port to `127.0.0.1:8890`).
 - The SoulSync Player app's remote streaming port (8443) is not published. Uncomment it only if you want streaming outside the LAN.
-- slskd (Soulseek) is not included. Run it separately and point it at `DOWNLOADS_LOCATION` if you want the Soulseek source.

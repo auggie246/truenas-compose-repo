@@ -206,7 +206,8 @@ services:
       - 8888:8888/tcp # HTTP proxy
       - 8388:8388/tcp # Shadowsocks
       - 8388:8388/udp # Shadowsocks
-      - 8088:8088
+      - 8088:8088 # qBittorrent web UI
+      - 5030:5030 # slskd web UI / API (slskd lives in the soulsync stack)
       - 6881:6881
       - 6881:6881/udp
     volumes:

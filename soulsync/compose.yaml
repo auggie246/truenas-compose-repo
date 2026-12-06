@@ -7,6 +7,11 @@
 # qBittorrent runs inside gluetun's network namespace (not on `mediarr`), so
 # point SoulSync at http://<truenas-lan-ip>:8088 for it.
 #
+# slskd (Soulseek) joins gluetun's network namespace from the servarr stack,
+# so its traffic goes through the VPN. gluetun publishes its port 5030, so
+# point SoulSync at http://<truenas-lan-ip>:5030. Start the servarr stack
+# first, and restart slskd after gluetun is recreated.
+#
 # All site-specific values live in .env (see example.env).
 
 services:
@@ -86,6 +91,46 @@ services:
       - traefik.http.routers.soulsync-secure.tls=true
       - traefik.http.routers.soulsync-secure.tls.certresolver=cloudflare
       - traefik.http.routers.soulsync-secure.service=soulsync
+
+  slskd:
+    image: slskd/slskd:0.26.2
+    container_name: slskd
+    restart: unless-stopped
+    user: ${PUID:-568}:${PGID:-568}
+    # gluetun's container from the servarr stack (a different compose
+    # project, so `service:` can't be used). No ports here: gluetun
+    # publishes 5030.
+    network_mode: container:gluetun
+    environment:
+      - TZ=${TIMEZONE:-Asia/Singapore}
+      - SLSKD_REMOTE_CONFIGURATION=true
+      - SLSKD_HTTP_PORT=5030
+      # Web UI login
+      - SLSKD_USERNAME=${SLSKD_USERNAME}
+      - SLSKD_PASSWORD=${SLSKD_PASSWORD}
+      # API key SoulSync uses (16-255 chars)
+      - SLSKD_API_KEY=${SLSKD_API_KEY}
+      # Soulseek network account; created on first login if the name is free
+      - SLSKD_SLSK_USERNAME=${SLSKD_SLSK_USERNAME}
+      - SLSKD_SLSK_PASSWORD=${SLSKD_SLSK_PASSWORD}
+      - SLSKD_SLSK_LISTEN_PORT=${SLSKD_SLSK_LISTEN_PORT:-50300}
+      - SLSKD_DOWNLOADS_DIR=/downloads
+      - SLSKD_INCOMPLETE_DIR=/incomplete
+      - SLSKD_SHARED_DIR=/music
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    volumes:
+      - ${SLSKD_APPDATA_LOCATION}:/app
+      # Finished downloads land in SoulSync's input folder (/app/downloads).
+      - ${DOWNLOADS_LOCATION}:/downloads
+      # Same dataset as DOWNLOADS_LOCATION, so finished files are renamed
+      # into place rather than copied.
+      - ${SLSKD_INCOMPLETE_LOCATION}:/incomplete
+      # Shared back to the network read-only; leechers get banned.
+      - ${MUSIC_LOCATION}:/music:ro
 
 networks:
   proxy:
