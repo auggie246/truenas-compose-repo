@@ -206,7 +206,8 @@ services:
       - 8888:8888/tcp # HTTP proxy
       - 8388:8388/tcp # Shadowsocks
       - 8388:8388/udp # Shadowsocks
-      - 8088:8088
+      - 8088:8088 # qBittorrent web UI
+      - 5030:5030 # slskd web UI / API
       - 6881:6881
       - 6881:6881/udp
     volumes:
@@ -233,6 +234,43 @@ services:
     volumes:
       - ./gluetun/appdata:/config
       - /mnt/NAS/data/torrents/:/data/torrents/
+    network_mode: service:gluetun
+    restart: unless-stopped
+  # Soulseek client for SoulSync. Shares gluetun's network namespace like
+  # qBittorrent, so all Soulseek traffic goes through the VPN.
+  # Web UI / API: http://<truenas-lan-ip>:5030 (published on gluetun).
+  slskd:
+    image: slskd/slskd:0.26.2
+    container_name: slskd
+    user: 568:568
+    depends_on:
+      gluetun:
+        condition: service_healthy
+    environment:
+      - TZ=${TIMEZONE:-Asia/Singapore}
+      - SLSKD_REMOTE_CONFIGURATION=true
+      - SLSKD_HTTP_PORT=5030
+      # Web UI login
+      - SLSKD_USERNAME=${SLSKD_USERNAME}
+      - SLSKD_PASSWORD=${SLSKD_PASSWORD}
+      # API key SoulSync uses (16-255 chars)
+      - SLSKD_API_KEY=${SLSKD_API_KEY}
+      # Soulseek network account; created on first login if the name is free
+      - SLSKD_SLSK_USERNAME=${SLSKD_SLSK_USERNAME}
+      - SLSKD_SLSK_PASSWORD=${SLSKD_SLSK_PASSWORD}
+      - SLSKD_SLSK_LISTEN_PORT=${SLSKD_SLSK_LISTEN_PORT:-50300}
+      - SLSKD_DOWNLOADS_DIR=/downloads
+      - SLSKD_INCOMPLETE_DIR=/incomplete
+      - SLSKD_SHARED_DIR=/music
+    volumes:
+      - ./configs/slskd:/app
+      # SoulSync's input folder (mounted at /app/downloads in SoulSync).
+      - /mnt/NAS/data/soulsync-downloads/:/downloads/
+      # Keep on the same dataset as soulsync-downloads so finished files are
+      # renamed into place, not copied.
+      - /mnt/NAS/data/slskd-incomplete/:/incomplete/
+      # Shared back to the network read-only; leechers get banned.
+      - /mnt/NAS/data/media/music/:/music/:ro
     network_mode: service:gluetun
     restart: unless-stopped
 networks:
